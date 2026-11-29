@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#16213e">
+  <title>📱 Phone Master</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #1a1a2e, #16213e); color: #eee; min-height: 100vh; }
+    #app { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; }
+    h1 { font-size: 1.8em; background: linear-gradient(90deg, #00d4ff, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .stats { min-width: 250px; }
+    .stat { font-size: 0.9em; margin-bottom: 5px; display: flex; justify-content: space-between; }
+    .progress-bar { height: 10px; background: #333; border-radius: 5px; overflow: hidden; margin-top: 5px; }
+    #xpBar { height: 100%; width: 0%; background: linear-gradient(90deg, #00d4ff, #a855f7); transition: width 0.3s; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+    .tab { padding: 10px 15px; background: #222; border: 1px solid #444; color: #eee; border-radius: 8px; cursor: pointer; transition: 0.2s; flex: 1; min-width: 100px; font-size: 0.85em; text-align: center;}
+    .tab.active { background: #a855f7; border-color: #a855f7; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    
+    .filter-bar { margin-bottom: 15px; display: flex; gap: 10px; flex-wrap: wrap;}
+    select { padding: 8px 12px; background: #222; color: #eee; border: 1px solid #444; border-radius: 6px; font-size: 1em; flex: 1; min-width: 150px;}
+    
+    /* Сетка устройств */
+    .device-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 15px; }
+    .device-card { background: #1e1e2e; border: 1px solid #333; border-radius: 12px; padding: 12px; cursor: pointer; transition: 0.2s; position: relative; text-align: center; }
+    .device-card.locked { opacity: 0.4; filter: grayscale(1); cursor: not-allowed; }
+    .device-card.locked::after { content: '🔒 Ур. ' attr(data-level); position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.85); padding: 4px 8px; border-radius: 4px; font-size: 0.8em; z-index:2;}
+    .device-thumb { margin: 0 auto 8px; border-radius: 10px; border: 2px solid #555; position: relative; background-size: cover; background-position: center; }
+    .device-thumb.phone-size { width: 60px; height: 110px; }
+    .device-thumb.tablet-size { width: 90px; height: 130px; }
+    .device-name { font-size: 0.85em; font-weight: bold; }
+    .device-brand { font-size: 0.75em; color: #888; }
+
+    /* Магазин обоев */
+    .wallpaper-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; margin-top: 15px; }
+    .wallpaper-item { height: 160px; border-radius: 10px; cursor: pointer; position: relative; border: 2px solid transparent; background-size: cover; background-position: center; }
+    .wallpaper-item.locked { opacity: 0.6; }
+    .wallpaper-item.locked::before { content: '🔒'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 2em; }
+    .wallpaper-price { position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); color: #0f0; padding: 2px 6px; border-radius: 4px; font-size: 0.8em; white-space: nowrap;}
+
+    /* Достижения */
+    .achievements-list { display: flex; flex-direction: column; gap: 10px; }
+    .achievement { display: flex; align-items: center; gap: 15px; background: #1e1e2e; padding: 15px; border-radius: 10px; border: 1px solid #333; }
+    .achievement.unlocked { border-color: #22c55e; background: linear-gradient(90deg, #1e1e2e, #14351f); }
+    .achievement-icon { font-size: 2em; }
+    .achievement-info h3 { margin-bottom: 4px; font-size: 1em; }
+    .achievement-info p { font-size: 0.85em; color: #aaa; }
+    .achievement-status { margin-left: auto; font-size: 0.9em; color: #fbbf24; white-space: nowrap; }
+
+    /* Модалка */
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100; overflow-y: auto; padding: 15px; }
+    .modal.active { display: flex; align-items: center; justify-content: center; }
+    .modal-content { background: #1e1e2e; padding: 20px; border-radius: 16px; max-width: 900px; width: 100%; position: relative; display: flex; gap: 20px; flex-wrap: wrap; }
+    .close { position: absolute; top: 10px; right: 15px; font-size: 28px; cursor: pointer; color: #888; z-index: 10; }
+    
+    /* 3D */
+    .device-viewer { width: 220px; height: 380px; perspective: 1200px; margin: 0 auto; flex-shrink: 0;}
+    .device-3d { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transform: rotateY(0deg); transition: transform 0.3s; }
+    .device-face { position: absolute; border: 2px solid #555; border-radius: 24px; backface-visibility: hidden; overflow: hidden; }
+    .device-face.front, .device-face.back { width: 140px; height: 280px; left: 50%; top: 50px; transform: translateX(-50%); }
+    .device-face.front { background: #111; }
+    .device-face.back { transform: translateX(-50%) rotateY(180deg); background: linear-gradient(135deg, #444, #222); }
+    
+    /* Планшетные пропорции */
+    .device-face.tablet-face { width: 190px; height: 250px; left: 50%; top: 65px; }
+    .device-face.front.tablet-face, .device-face.back.tablet-face { transform: translateX(-50%); }
+    .device-face.back.tablet-face { transform: translateX(-50%) rotateY(180deg); }
+
+    .screen-wallpaper { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0.9; }
+    .notch { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 45px; height: 12px; background: #000; border-radius: 6px; z-index: 2;}
+    .camera-module { position: absolute; top: 15px; left: 15px; width: 50px; height: 50px; background: #111; border-radius: 10px; padding: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+    .camera-lens { background: #222; border-radius: 50%; border: 2px solid #444; }
+    .device-logo { position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); font-size: 0.7em; color: #666; text-transform: uppercase; letter-spacing: 1px; }
+    
+    .device-info { flex: 1; min-width: 250px; }
+    .device-info > p { color: #888; margin-bottom: 15px; }
+    .controls, .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 15px; }
+    .controls button, .action-btn { padding: 8px 12px; background: #333; color: #eee; border: 1px solid #555; border-radius: 6px; cursor: pointer; font-size: 0.9em; flex: 1; }
+    .controls button:hover, .action-btn:hover { background: #a855f7; }
+    .section-box { margin-bottom: 15px; background: #111; padding: 10px; border-radius: 8px; }
+    .section-box h3 { margin-bottom: 8px; font-size: 0.9em; color: #aaa; }
+    
+    .case-list, .wallpaper-list-modal { display: flex; gap: 8px; flex-wrap: wrap; }
+    .case-item { width: 40px; height: 40px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; position: relative; }
+    .case-item.selected { border-color: #a855f7; box-shadow: 0 0 10px #a855f7; }
+    .case-price { position: absolute; bottom: -8px; right: -8px; background: #000; font-size: 0.6em; padding: 2px 4px; border-radius: 4px; color: #0f0; }
+    .wallpaper-mini { width: 40px; height: 70px; border-radius: 6px; border: 2px solid transparent; cursor: pointer; background-size: cover; background-position: center; }
+    .wallpaper-mini.selected { border-color: #a855f7; }
+
+    #ringtoneSelect { width: 100%; margin-bottom: 8px; padding: 8px; }
+    #testRingtone { padding: 8px; width: 100%; background: #333; color: #eee; border: 1px solid #555; border-radius: 6px; cursor: pointer; }
+
+    /* Звонок */
+    .call-screen { background: #1e1e2e; padding: 20px; border-radius: 16px; text-align: center; }
+    .call-selector { display: flex; align-items: center; justify-content: center; gap: 15px; margin-bottom: 25px; flex-wrap: wrap; }
+    .call-slot label { display: block; margin-bottom: 8px; color: #aaa; }
+    .device-mini { min-width: 120px; min-height: 60px; background: #111; border: 2px dashed #555; border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 10px; font-size: 0.85em; }
+    .device-mini.filled { border-style: solid; border-color: #a855f7; }
+    .call-arrow { font-size: 1.5em; }
+    .call-btn { padding: 15px 40px; font-size: 1.2em; background: #22c55e; color: #fff; border: none; border-radius: 50px; cursor: pointer; width: 100%; max-width: 300px; }
+    .call-btn:disabled { background: #444; cursor: not-allowed; }
+    .call-status { margin-top: 20px; font-size: 1em; min-height: 30px; color: #fbbf24; }
+
+    .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #a855f7; color: #fff; padding: 12px 20px; border-radius: 8px; z-index: 999; font-weight: bold; box-shadow: 0 4px 20px rgba(168,85,247,0.5); text-align: center; width: 90%; max-width: 400px; font-size: 0.9em;}
+    .error-box { background: #dc2626; color: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; font-family: monospace; font-size: 0.8em; word-break: break-all; }
+    
+    @media (max-width: 700px) { 
+      .modal-content { flex-direction: column; padding-top: 40px;} 
+      .device-viewer { width: 200px; height: 340px; }
+      .device-face.front, .device-face.back { width: 120px; height: 240px; top: 45px;}
+      .device-face.tablet-face { width: 160px; height: 220px; top: 60px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="errorContainer"></div>
+
+    <header>
+      <h1>📱 Phone Master</h1>
+      <div class="stats">
+        <div class="stat"><span>Уровень: <span id="level">1</span></span> <span class="coins">🪙 <span id="coins">500</span></span></div>
+        <div class="stat"><span>Опыт: <span id="xp">0</span> / <span id="xpMax">100</span></span></div>
+        <div class="progress-bar"><div id="xpBar"></div></div>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="collection">📱 Телефоны</button>
+      <button class="tab" data-tab="tablets">📟 Планшеты</button>
+      <button class="tab" data-tab="call">📞 Звонок</button>
+      <button class="tab" data-tab="shop">🖼️ Обои</button>
+      <button class="tab" data-tab="achievements">🏆 Награды</button>
+    </nav>
+
+    <section id="collection" class="tab-content active">
+      <div class="filter-bar"><select id="brandFilter"><option value="all">Все бренды</option></select></div>
+      <div id="phoneGrid" class="device-grid"></div>
+    </section>
+
+    <section id="tablets" class="tab-content">
+      <div class="filter-bar"><select id="tabletBrandFilter"><option value="all">Все бренды</option></select></div>
+      <div id="tabletGrid" class="device-grid"></div>
+    </section>
+
+    <section id="shop" class="tab-content">
+      <h2>Магазин обоев</h2>
+      <p style="color:#aaa; font-size:0.9em; margin-bottom:10px;">Купленные обои можно применить к любому устройству.</p>
+      <div id="wallpaperShopGrid" class="wallpaper-grid"></div>
+    </section>
+
+    <section id="achievements" class="tab-content">
+      <h2>Достижения</h2>
+      <div id="achievementsList" class="achievements-list" style="margin-top:15px;"></div>
+    </section>
+
+    <section id="call" class="tab-content">
+      <div class="call-screen">
+        <div class="call-selector">
+          <div class="call-slot"><label>📤 Звонящий</label><div id="phoneFrom" class="device-mini">Не выбран</div></div>
+          <div class="call-arrow">➡️</div>
+          <div class="call-slot"><label>📥 Принимающий</label><div id="phoneTo" class="device-mini">Не выбран</div></div>
+        </div>
+        <button id="callBtn" class="call-btn" disabled>📞 Позвонить</button>
+        <div id="callStatus" class="call-status"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="deviceModal" class="modal">
+    <div class="modal-content">
+      <span class="close">&times;</span>
+      <div class="device-viewer">
+        <div class="device-3d" id="device3d">
+          <div class="device-face front" id="faceFront">
+            <div class="notch"></div>
+            <div class="screen-wallpaper" id="deviceScreenBg"></div>
+          </div>
+          <div class="device-face back" id="faceBack">
+            <div class="camera-module"><div class="camera-lens"></div><div class="camera-lens"></div><div class="camera-lens"></div><div class="camera-lens"></div></div>
+            <div class="device-logo" id="deviceLogo">PHONE</div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="device-info">
+        <h2 id="modalDeviceName"></h2>
+        <p id="modalDeviceBrand"></p>
+        <div class="controls">
+          <button id="rotateLeft">🔄 Влево</button>
+          <button id="flipBtn">↔️ Перевернуть</button>
+          <button id="rotateRight">🔄 Вправо</button>
+        </div>
+        <div class="actions">
+          <button id="selectFrom" class="action-btn">📤 Звонящий</button>
+          <button id="selectTo" class="action-btn">📥 Принимающий</button>
+        </div>
+        
+        <div class="section-box">
+          <h3>Чехол</h3>
+          <div id="caseList" class="case-list"></div>
+        </div>
+        
+        <div class="section-box">
+          <h3>Обои (в наличии)</h3>
+          <div id="wallpaperListModal" class="wallpaper-list-modal"></div>
+        </div>
+        
+        <div class="section-box">
+          <h3>Мелодия звонка</h3>
+          <select id="ringtoneSelect"></select>
+          <button id="testRingtone">▶️ Проверить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.onerror = function(msg, url, line) {
+      const errDiv = document.createElement('div');
+      errDiv.className = 'error-box';
+      errDiv.textContent = 'ОШИБКА: ' + msg + ' (строка ' + line + ')';
+      document.getElementById('errorContainer').appendChild(errDiv);
+      return false;
+    };
+
+    // ============ ДАННЫЕ ============
+    const PHONE_BRANDS = {
+      Realme: ['C55','C53','Narzo 50','GT Neo 3','9 Pro+','10 Pro','11 Pro','GT 2','C33','Narzo 60'],
+      Google: ['Pixel 4a','Pixel 5','Pixel 6','Pixel 6a','Pixel 7','Pixel 7 Pro','Pixel 8','Pixel 8 Pro','Pixel Fold','Pixel 3a'],
+      Honor: ['X7','X8','X9','X9a','Magic 4','Magic 5','Magic 6','50','70','90'],
+      Samsung: ['Galaxy A13','A33','A53','S21','S22','S23','S24','Note 20','Z Flip 4','Z Fold 4'],
+      Motorola: ['Moto G Power','G Stylus','Edge 20','Edge 30','Edge 40','Razr 5G','One 5G','Moto E7','G72','Edge+'],
+      ZTE: ['Blade A51','Blade A71','Blade V30','Axon 30','Axon 40','Axon 50','Blade 20','Blade X1','Nubia Z40','Nubia Z50'],
+      Nokia: ['G10','G20','G50','G60','X10','X20','X30','C21','C31','XR20'],
+      Redmi: ['9A','9C','10A','10C','Note 10','Note 11','Note 12','Note 13','12C','13C'],
+      Poco: ['X3','X4 Pro','X5','X5 Pro','F3','F4','F5','M3','M4','M5'],
+      iPhone: ['6s','7','8','X','XR','11','12','13','14','15 Pro Max'],
+      Infinix: ['Hot 10','Hot 11','Hot 12','Hot 30','Note 10','Note 11','Note 12','Zero 8','Zero 9','Smart 6'],
+      Tecno: ['Spark 7','Spark 8','Spark 9','Spark 10','Camon 17','Camon 18','Camon 19','Pova 3','Pova 4','Phantom X']
+    };
+
+    const TABLET_BRANDS = {
+      Samsung: ['Galaxy Tab A7','Galaxy Tab A8','Galaxy Tab S6','Galaxy Tab S7','Galaxy Tab S8','Galaxy Tab S9'],
+      Apple: ['iPad 9','iPad 10','iPad Air 4','iPad Air 5','iPad Pro 11','iPad Pro 12.9','iPad Mini 6'],
+      Xiaomi: ['Pad 5','Pad 6','Redmi Pad','Redmi Pad SE','Pad 6 Pro'],
+      Lenovo: ['Tab M10','Tab P11','Tab P12','Yoga Tab 13','Legion Y700'],
+      Huawei: ['MatePad 10.4','MatePad 11','MatePad Pro 11','MatePad SE'],
+      Realme: ['Pad Mini','Pad X','Pad 2'],
+      Honor: ['Pad 8','Pad X8','Pad X9'],
+      Nokia: ['T20','T21'],
+      Amazon: ['Fire HD 8','Fire HD 10','Fire Max 11']
+    };
+
+    const BRAND_COLORS = { Realme:'#f7c600', Google:'#4285f4', Honor:'#00a1e0', Samsung:'#1428a0', Motorola:'#5c92fa', ZTE:'#0075c9', Nokia:'#124191', Redmi:'#ff6900', Poco:'#ffc40c', iPhone:'#a2aaad', Infinix:'#00b5af', Tecno:'#e60000', Apple:'#a2aaad', Xiaomi:'#ff6900', Lenovo:'#e2231a', Huawei:'#cf0a2c', Amazon:'#ff9900' };
+    
+    const CASES = [
+      { id:'none', name:'Без чехла', color:'transparent', price:0 },
+      { id:'black', name:'Чёрный', color:'#1a1a1a', price:50 },
+      { id:'red', name:'Красный', color:'#dc2626', price:75 },
+      { id:'blue', name:'Синий', color:'#2563eb', price:75 },
+      { id:'green', name:'Зелёный', color:'#16a34a', price:75 },
+      { id:'purple', name:'Фиолетовый', color:'#9333ea', price:100 },
+      { id:'gold', name:'Золотой', color:'#eab308', price:150 },
+      { id:'clear', name:'Прозрачный', color:'rgba(200,200,200,0.35)', price:60 }
+    ];
+
+    const WALLPAPERS = [
+      { id:'default', name:'Стандартные', price:0, css:'linear-gradient(135deg, #222, #444)' },
+      { id:'sunset', name:'Закат', price:100, css:'linear-gradient(135deg, #ff7e5f, #feb47b)' },
+      { id:'ocean', name:'Океан', price:100, css:'linear-gradient(135deg, #2E3192, #1BFFFF)' },
+      { id:'forest', name:'Лес', price:150, css:'linear-gradient(135deg, #11998e, #38ef7d)' },
+      { id:'galaxy', name:'Галактика', price:200, css:'radial-gradient(circle, #3a1c71, #d76d77, #ffaf7b)' },
+      { id:'neon', name:'Неон', price:250, css:'linear-gradient(45deg, #ff00cc, #333399)' },
+      { id:'matrix', name:'Матрица', price:300, css:'repeating-linear-gradient(0deg, #000, #000 2px, #0f0 3px, #000 4px)' },
+      { id:'gold', name:'Золото', price:400, css:'linear-gradient(45deg, #bf953f, #fcf6ba, #b38728, #fbf5b7)' }
+    ];
+
+    const RINGTONES = [
+      { id:'classic', name:'Классический', notes:[800,1000,800,1000] },
+      { id:'chime', name:'Перезвон', notes:[523,659,784,1047] },
+      { id:'buzz', name:'Жужжание', notes:[200,200,200,200] },
+      { id:'melody', name:'Мелодия', notes:[523,587,659,698,784] },
+      { id:'alert', name:'Тревога', notes:[1200,0,1200,0,1200] },
+      { id:'retro', name:'Ретро (8-бит)', notes:[600,800,600,400], type:'square' },
+      { id:'guitar', name:'Гитара', notes:[330,392,440,392,330], type:'triangle' },
+      { id:'drop', name:'Дроп', notes:[150,100,80,60], type:'sawtooth' }
+    ];
+
+    const ACHIEVEMENTS = [
+      { id: 'first_call', icon: '📞', name: 'Первый звонок', desc: 'Сделать 1 звонок', target: 1, type: 'calls' },
+      { id: 'caller10', icon: '🗣️', name: 'Болтун', desc: 'Сделать 10 звонков', target: 10, type: 'calls' },
+      { id: 'caller50', icon: '📢', name: 'Мегафон', desc: 'Сделать 50 звонков', target: 50, type: 'calls' },
+      { id: 'case_buyer', icon: '🛡️', name: 'Модник', desc: 'Купить первый чехол', target: 1, type: 'cases' },
+      { id: 'case_collector', icon: '👗', name: 'Коллекционер чехлов', desc: 'Купить 5 чехлов', target: 5, type: 'cases' },
+      { id: 'wallpaper_buyer', icon: '🖼️', name: 'Дизайнер', desc: 'Купить первые обои', target: 1, type: 'wallpapers' },
+      { id: 'wallpaper_pro', icon: '🎨', name: 'Художник', desc: 'Купить 5 обоев', target: 5, type: 'wallpapers' },
+      { id: 'rich', icon: '💰', name: 'Богач', desc: 'Накопить 1000 монет', target: 1000, type: 'coins' },
+      { id: 'millionaire', icon: '💎', name: 'Миллионер', desc: 'Накопить 5000 монет', target: 5000, type: 'coins' },
+      { id: 'lvl5', icon: '⭐', name: 'Новичок+', desc: 'Достичь 5 уровня', target: 5, type: 'level' },
+      { id: 'lvl10', icon: '🌟', name: 'Опытный', desc: 'Достичь 10 уровня', target: 10, type: 'level' },
+      { id: 'tablet_buyer', icon: '📟', name: 'Планшетник', desc: 'Выбрать планшет для звонка', target: 1, type: 'tablet_calls' },
+      { id: 'phone20', icon: '📱', name: 'Коллекционер', desc: 'Открыть 20 телефонов', target: 20, type: 'phones_opened' }
+    ];
+
+    // ============ СОСТОЯНИЕ ============
+    let state = { 
+      level:1, xp:0, xpMax:100, coins:500, 
+      phones:[], tablets:[], selectedFrom:null, selectedTo:null,
+      purchasedWallpapers: ['default'],
+      stats: { calls: 0, cases: 0, wallpapers: 0, tablet_calls: 0, phones_opened: 0 },
+      unlockedAchievements: []
+    };
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem('phoneMasterSave_v3');
+        if (saved) { 
+          const parsed = JSON.parse(saved);
+          state = { ...state, ...parsed };
+          if(!state.stats) state.stats = { calls: 0, cases: 0, wallpapers: 0, tablet_calls: 0, phones_opened: 0 };
+          if(!state.unlockedAchievements) state.unlockedAchievements = [];
+          if(!state.purchasedWallpapers) state.purchasedWallpapers = ['default'];
+        }
+      } catch(e) {}
+      if (!state.phones || state.phones.length === 0) initDevices();
+    }
+
+    function saveState() { try { localStorage.setItem('phoneMasterSave_v3', JSON.stringify(state)); } catch(e){} }
+
+    function initDevices() {
+      let idx = 0; 
+      state.phones = [];
+      for (const brand in PHONE_BRANDS) {
+        PHONE_BRANDS[brand].forEach((model, i) => {
+          idx++;
+          state.phones.push({
+            id: `p_${brand}_${i}`, brand, model, type: 'phone',
+            unlockLevel: Math.floor(idx / 3) + 1,
+            case: 'none', wallpaper: 'default', ringtone: 'classic', purchasedCases: []
+          });
+        });
+      }
+      
+      let tidx = 0;
+      state.tablets = [];
+      for (const brand in TABLET_BRANDS) {
+        TABLET_BRANDS[brand].forEach((model, i) => {
+          tidx++;
+          state.tablets.push({
+            id: `t_${brand}_${i}`, brand, model, type: 'tablet',
+            unlockLevel: Math.floor(tidx / 2) + 3, // Планшеты открываются с 3 уровня
+            case: 'none', wallpaper: 'default', ringtone: 'classic', purchasedCases: []
+          });
+        });
+      }
+      saveState();
+    }
+
+    // ============ UI ============
+    function updateStats() {
+      document.getElementById('level').textContent = state.level;
+      document.getElementById('xp').textContent = state.xp;
+      document.getElementById('xpMax').textContent = state.xpMax;
+      document.getElementById('coins').textContent = state.coins;
+      document.getElementById('xpBar').style.width = Math.min(100, (state.xp / state.xpMax * 100)) + '%';
+    }
+
+    function addXp(amount) {
+      state.xp += amount;
+      while (state.xp >= state.xpMax) {
+        state.xp -= state.xpMax; state.level++;
+        state.xpMax = Math.floor(state.xpMax * 1.3); state.coins += 100;
+        showToast(`🎉 Уровень ${state.level}! +100 монет`);
+        checkAchievements();
+      }
+      updateStats(); saveState(); renderDevices(); renderTablets();
+    }
+
+    function showToast(msg) {
+      const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+      document.body.appendChild(t); setTimeout(() => t.remove(), 3000);
+    }
+
+    function renderDevices() {
+      const grid = document.getElementById('phoneGrid');
+      if(!grid) return;
+      const filter = document.getElementById('brandFilter').value;
+      grid.innerHTML = '';
+      
+      state.phones.forEach(phone => {
+        if (filter !== 'all' && phone.brand !== filter) return;
+        const unlocked = state.level >= phone.unlockLevel;
+        const card = document.createElement('div');
+        card.className = 'device-card' + (unlocked ? '' : ' locked');
+        card.dataset.level = phone.unlockLevel;
+        const color = BRAND_COLORS[phone.brand] || '#888';
+        card.innerHTML = `<div class="device-thumb phone-size" style="background:linear-gradient(135deg,${color}33,${color}11);border-color:${color};"></div>
+          <div class="device-name">${phone.model}</div><div class="device-brand">${phone.brand}</div>`;
+        if (unlocked) card.onclick = () => openDeviceModal(phone);
+        grid.appendChild(card);
+      });
+    }
+
+    function renderTablets() {
+      const grid = document.getElementById('tabletGrid');
+      if(!grid) return;
+      const filter = document.getElementById('tabletBrandFilter').value;
+      grid.innerHTML = '';
+      
+      state.tablets.forEach(tab => {
+        if (filter !== 'all' && tab.brand !== filter) return;
+        const unlocked = state.level >= tab.unlockLevel;
+        const card = document.createElement('div');
+        card.className = 'device-card' + (unlocked ? '' : ' locked');
+        card.dataset.level = tab.unlockLevel;
+        const color = BRAND_COLORS[tab.brand] || '#888';
+        card.innerHTML = `<div class="device-thumb tablet-size" style="background:linear-gradient(135deg,${color}33,${color}11);border-color:${color};"></div>
+          <div class="device-name">${tab.model}</div><div class="device-brand">${tab.brand}</div>`;
+        if (unlocked) card.onclick = () => openDeviceModal(tab);
+        grid.appendChild(card);
+      });
+    }
+
+    function populateFilters() {
+      const selP = document.getElementById('brandFilter');
+      const selT = document.getElementById('tabletBrandFilter');
+      
+      if(selP) {
+        selP.innerHTML = '<option value="all">Все бренды</option>';
+        for (const brand in PHONE_BRANDS) {
+          const opt = document.createElement('option'); opt.value = brand; opt.textContent = brand; selP.appendChild(opt);
+        }
+      }
+      if(selT) {
+        selT.innerHTML = '<option value="all">Все бренды</option>';
+        for (const brand in TABLET_BRANDS) {
+          const opt = document.createElement('option'); opt.value = brand; opt.textContent = brand; selT.appendChild(opt);
+        }
+      }
+    }
+
+    // ============ МАГАЗИН ОБОЕВ ============
+    function renderWallpaperShop() {
+      const grid = document.getElementById('wallpaperShopGrid');
+      if(!grid) return;
+      grid.innerHTML = '';
+      
+      WALLPAPERS.forEach(wp => {
+        const owned = state.purchasedWallpapers.includes(wp.id);
+        const div = document.createElement('div');
+        div.className = 'wallpaper-item' + (owned ? '' : ' locked');
+        div.style.background = wp.css;
+        
+        if (owned) {
+          div.innerHTML = `<div class="wallpaper-price" style="color:#aaa; background:rgba(0,0,0,0.5);">Куплено</div>`;
+        } else {
+          div.innerHTML = `<div class="wallpaper-price">${wp.price} 🪙</div>`;
+          div.onclick = () => {
+            if (state.coins < wp.price) { showToast('❌ Недостаточно монет!'); return; }
+            state.coins -= wp.price;
+            state.purchasedWallpapers.push(wp.id);
+            state.stats.wallpapers++;
+            checkAchievements();
+            updateStats(); saveState(); renderWallpaperShop();
+            showToast(`✅ Куплены обои: ${wp.name}`);
+          };
+        }
+        grid.appendChild(div);
+      });
+    }
+
+    // ============ ДОСТИЖЕНИЯ ============
+    function renderAchievements() {
+      const list = document.getElementById('achievementsList');
+      if(!list) return;
+      list.innerHTML = '';
+      
+      ACHIEVEMENTS.forEach(ach => {
+        const unlocked = state.unlockedAchievements.includes(ach.id);
+        let currentVal = 0;
+        if (ach.type === 'calls') currentVal = state.stats.calls;
+        if (ach.type === 'cases') currentVal = state.stats.cases;
+        if (ach.type === 'wallpapers') currentVal = state.stats.wallpapers;
+        if (ach.type === 'coins') currentVal = state.coins;
+        if (ach.type === 'level') currentVal = state.level;
+        if (ach.type === 'tablet_calls') currentVal = state.stats.tablet_calls;
+        if (ach.type === 'phones_opened') currentVal = state.stats.phones_opened;
+        
+        const progress = Math.min(currentVal, ach.target);
+        
+        const div = document.createElement('div');
+        div.className = 'achievement' + (unlocked ? ' unlocked' : '');
+        div.innerHTML = `
+          <div class="achievement-icon">${ach.icon}</div>
+          <div class="achievement-info">
+            <h3>${ach.name}</h3>
+            <p>${ach.desc}</p>
+          </div>
+          <div class="achievement-status">
+            ${unlocked ? '✅ Получено' : `${progress} / ${ach.target}`}
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function checkAchievements() {
+      let newUnlocked = false;
+      ACHIEVEMENTS.forEach(ach => {
+        if (state.unlockedAchievements.includes(ach.id)) return;
+        
+        let val = 0;
+        if (ach.type === 'calls') val = state.stats.calls;
+        if (ach.type === 'cases') val = state.stats.cases;
+        if (ach.type === 'wallpapers') val = state.stats.wallpapers;
+        if (ach.type === 'coins') val = state.coins;
+        if (ach.type === 'level') val = state.level;
+        if (ach.type === 'tablet_calls') val = state.stats.tablet_calls;
+        if (ach.type === 'phones_opened') val = state.stats.phones_opened;
+        
+        if (val >= ach.target) {
+          state.unlockedAchievements.push(ach.id);
+          state.coins += 200;
+          showToast(`🏆 Достижение: ${ach.name}! +200 🪙`);
+          newUnlocked = true;
+        }
+      });
+      if (newUnlocked) { updateStats(); saveState(); renderAchievements(); }
+    }
+
+    // ============ МОДАЛКА УСТРОЙСТВА ============
+    let currentDevice = null, rotationY = 0;
+
+    function openDeviceModal(device) {
+      currentDevice = device; rotationY = 0;
+      
+      // Если открываем впервые, засчитываем в статистику открытий (только для телефонов)
+      if (device.type === 'phone') {
+        // Для простоты считаем уникальные открытия по id (чтобы не накручивать)
+        if (!state.stats._openedIds) state.stats._openedIds = [];
+        if (!state.stats._openedIds.includes(device.id)) {
+           state.stats._openedIds.push(device.id);
+           state.stats.phones_opened = state.stats._openedIds.length;
+           checkAchievements();
+        }
+      }
+
+      document.getElementById('deviceModal').classList.add('active');
+      document.getElementById('modalDeviceName').textContent = device.model;
+      document.getElementById('modalDeviceBrand').textContent = device.brand + (device.type === 'tablet' ? ' (Планшет)' : '');
+      document.getElementById('deviceLogo').textContent = device.brand.toUpperCase();
+      
+      // Настраиваем пропорции
+      const front = document.getElementById('faceFront');
+      const back = document.getElementById('faceBack');
+      if (device.type === 'tablet') {
+        front.classList.add('tablet-face');
+        back.classList.add('tablet-face');
+      } else {
+        front.classList.remove('tablet-face');
+        back.classList.remove('tablet-face');
+      }
+
+      updateDevice3D(); applyCase(); applyWallpaper(device.wallpaper); 
+      renderCases(); renderWallpapersModal(); renderRingtones();
+    }
+    
+    function updateDevice3D() {
+      const el = document.getElementById('device3d');
+      if(el) el.style.transform = `rotateY(${rotationY}deg)`;
+    }
+    
+    function applyCase() {
+      if (!currentDevice) return;
+      const c = CASES.find(x => x.id === currentDevice.case) || CASES[0];
+      const back = document.getElementById('faceBack');
+      if(!back) return;
+      if(c.id === 'none') back.style.background = 'linear-gradient(135deg,#444,#222)';
+      else back.style.background = c.color;
+      back.style.boxShadow = c.id !== 'none' ? `inset 0 0 15px rgba(0,0,0,0.5), 0 0 10px ${c.color}` : 'none';
+    }
+
+    function applyWallpaper(wpId) {
+      const wp = WALLPAPERS.find(x => x.id === wpId) || WALLPAPERS[0];
+      const screen = document.getElementById('deviceScreenBg');
+      if(screen) screen.style.background = wp.css;
+    }
+
+    function renderCases() {
+      const list = document.getElementById('caseList'); if(!list) return;
+      list.innerHTML = '';
+      CASES.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'case-item' + (currentDevice.case === c.id ? ' selected' : '');
+        div.style.background = c.id === 'none' ? 'repeating-linear-gradient(45deg,#333,#333 5px,#222 5px,#222 10px)' : c.color;
+        if (c.price > 0) { const p = document.createElement('span'); p.className='case-price'; p.textContent = c.price; div.appendChild(p); }
+        div.onclick = () => {
+          const owned = c.id === 'none' || currentDevice.purchasedCases.includes(c.id);
+          if (!owned) {
+            if (state.coins < c.price) { showToast('❌ Мало монет!'); return; }
+            state.coins -= c.price; currentDevice.purchasedCases.push(c.id);
+            state.stats.cases++;
+            checkAchievements();
+            showToast(`✅ Куплен: ${c.name}`); updateStats();
+          }
+          currentDevice.case = c.id; applyCase(); renderCases(); saveState();
+        };
+        list.appendChild(div);
+      });
+    }
+
+    function renderWallpapersModal() {
+      const list = document.getElementById('wallpaperListModal'); if(!list) return;
+      list.innerHTML = '';
+      WALLPAPERS.forEach(wp => {
+        if (!state.purchasedWallpapers.includes(wp.id)) return;
+        const div = document.createElement('div');
+        div.className = 'wallpaper-mini' + (currentDevice.wallpaper === wp.id ? ' selected' : '');
+        div.style.background = wp.css;
+        div.onclick = () => {
+          currentDevice.wallpaper = wp.id;
+          applyWallpaper(wp.id);
+          renderWallpapersModal();
+          saveState();
+        };
+        list.appendChild(div);
+      });
+    }
+
+    function renderRingtones() {
+      const sel = document.getElementById('ringtoneSelect'); if(!sel) return;
+      sel.innerHTML = '';
+      RINGTONES.forEach(r => {
+        const opt = document.createElement('option'); opt.value = r.id; opt.textContent = r.name;
+        if (currentDevice.ringtone === r.id) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      sel.onchange = () => { currentDevice.ringtone = sel.value; saveState(); };
+    }
+
+    // ============ АУДИО ============
+    let audioCtx = null;
+    function playRingtone(id) {
+      const r = RINGTONES.find(x => x.id === id); if (!r) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        let time = audioCtx.currentTime;
+        r.notes.forEach(freq => {
+          if (freq === 0) { time += 0.15; return; }
+          const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+          osc.frequency.value = freq;
+          osc.type = r.type || 'sine';
+          gain.gain.setValueAtTime(0.1, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + 0.3);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(time); osc.stop(time + 0.3); time += 0.25;
+        });
+      } catch (e) {}
+    }
+
+    // ============ ЗВОНОК ============
+    function getAllDevices() {
+      return [...state.phones, ...state.tablets];
+    }
+
+    function setupCall() {
+      const fromEl = document.getElementById('phoneFrom'), toEl = document.getElementById('phoneTo');
+      if(!fromEl || !toEl) return;
+      const all = getAllDevices();
+      const from = all.find(p => p.id === state.selectedFrom);
+      const to = all.find(p => p.id === state.selectedTo);
+      
+      if (from) { fromEl.textContent = `${from.brand} ${from.model}`; fromEl.classList.add('filled'); }
+      else { fromEl.textContent = 'Не выбран'; fromEl.classList.remove('filled'); }
+      
+      if (to) { toEl.textContent = `${to.brand} ${to.model}`; toEl.classList.add('filled'); }
+      else { toEl.textContent = 'Не выбран'; toEl.classList.remove('filled'); }
+      
+      document.getElementById('callBtn').disabled = !(from && to && from.id !== to.id);
+    }
+
+    function makeCall() {
+      const all = getAllDevices();
+      const from = all.find(p => p.id === state.selectedFrom);
+      const to = all.find(p => p.id === state.selectedTo);
+      if (!from || !to) return;
+      
+      const status = document.getElementById('callStatus'), btn = document.getElementById('callBtn');
+      btn.disabled = true; status.textContent = `📞 Звоним...`;
+      playRingtone(from.ringtone);
+      
+      setTimeout(() => { status.textContent = `🔊 Слушаем мелодию...`; playRingtone(to.ringtone); }, 1500);
+      
+      setTimeout(() => {
+        let bonusText = '';
+        let bonusXp = 25;
+        let bonusCoins = 10;
+        
+        if (Math.random() < 0.3) {
+          const bonusType = Math.floor(Math.random() * 3);
+          if (bonusType === 0) {
+            bonusCoins += 50;
+            bonusText = ' 🎁 Бонус: +50 монет!';
+          } else if (bonusType === 1) {
+            bonusXp += 50;
+            bonusText = ' 🎁 Бонус: +50 XP!';
+          } else {
+            bonusCoins += 100;
+            bonusText = ' 🎁 ДЖЕКПОТ: +100 монет!';
+          }
+        }
+
+        status.textContent = `✅ Успех! +${bonusXp} XP, +${bonusCoins} 🪙${bonusText}`;
+        
+        state.stats.calls++;
+        if (from.type === 'tablet' || to.type === 'tablet') {
+           state.stats.tablet_calls++;
+        }
+        
+        addXp(bonusXp); 
+        state.coins += bonusCoins; 
+        updateStats(); saveState();
+        checkAchievements();
+        
+        setTimeout(() => { status.textContent=''; setupCall(); }, 3000);
+      }, 3000);
+    }
+
+    // ============ INIT ============
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        loadState(); 
+        updateStats(); 
+        populateFilters(); 
+        renderDevices(); 
+        renderTablets();
+        renderWallpaperShop();
+        renderAchievements();
+        setupCall();
+        
+        document.querySelectorAll('.tab').forEach(tab => {
+          tab.onclick = () => {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            tab.classList.add('active'); document.getElementById(tab.dataset.tab).classList.add('active');
+            
+            if(tab.dataset.tab === 'shop') renderWallpaperShop();
+            if(tab.dataset.tab === 'achievements') renderAchievements();
+            if(tab.dataset.tab === 'tablets') renderTablets();
+            if(tab.dataset.tab === 'collection') renderDevices();
+          };
+        });
+        
+        document.getElementById('brandFilter').onchange = renderDevices;
+        document.getElementById('tabletBrandFilter').onchange = renderTablets;
+        
+        document.querySelector('.close').onclick = () => { document.getElementById('deviceModal').classList.remove('active'); currentDevice = null; };
+        window.onclick = (e) => { if (e.target.id === 'deviceModal') { document.getElementById('deviceModal').classList.remove('active'); currentDevice = null; } };
+        
+        document.getElementById('rotateLeft').onclick = () => { rotationY -= 45; updateDevice3D(); };
+        document.getElementById('rotateRight').onclick = () => { rotationY += 45; updateDevice3D(); };
+        document.getElementById('flipBtn').onclick = () => { rotationY += 180; updateDevice3D(); };
+        
+        document.getElementById('selectFrom').onclick = () => {
+          if (!currentDevice) return;
+          state.selectedFrom = currentDevice.id; saveState(); setupCall();
+          showToast(`📤 Выбран`);
+        };
+        
+        document.getElementById('selectTo').onclick = () => {
+          if (!currentDevice) return;
+          state.selectedTo = currentDevice.id; saveState(); setupCall();
+          showToast(`📥 Выбран`);
+        };
+        
+        document.getElementById('testRingtone').onclick = () => { if (currentDevice) playRingtone(currentDevice.ringtone); };
+        document.getElementById('callBtn').onclick = makeCall;
+
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+      } catch(e) {
+        const errDiv = document.createElement('div');
+        errDiv.className = 'error-box';
+        errDiv.textContent = 'КРИТИЧЕСКАЯ ОШИБКА: ' + e.message;
+        document.getElementById('errorContainer').appendChild(errDiv);
+      }
+    });
+  </script>
+</body>
+</html>
